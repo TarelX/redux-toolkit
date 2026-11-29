@@ -58,6 +58,34 @@ const cases: AutoBatchOptions[] = [
   },
 ]
 
+test('keeps batched subscriptions independent for the same listener', () => {
+  let notify: (() => void) | undefined
+  const store = makeStore({
+    type: 'callback',
+    queueNotification: (callback) => {
+      notify = callback
+    },
+  })
+  const listener = vitest.fn()
+  const unsubscribeFirst = store.subscribe(listener)
+  const unsubscribeSecond = store.subscribe(listener)
+
+  store.dispatch(incrementBatched())
+  expect(listener).not.toHaveBeenCalled()
+  notify?.()
+  expect(listener).toHaveBeenCalledTimes(2)
+
+  unsubscribeFirst()
+  store.dispatch(incrementBatched())
+  notify?.()
+  expect(listener).toHaveBeenCalledTimes(3)
+
+  unsubscribeSecond()
+  store.dispatch(incrementBatched())
+  notify?.()
+  expect(listener).toHaveBeenCalledTimes(3)
+})
+
 describe.each(cases)('autoBatchEnhancer: %j', (autoBatchOptions) => {
   beforeEach(() => {
     subscriptionNotifications = 0
